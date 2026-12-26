@@ -2,6 +2,8 @@ import type { Grade9Difficulty, Grade9OutcomeId, Grade9TestQuestion } from '../.
 import { OUTCOME_MAP } from './curriculum';
 import { TOPIC_TEST_ROWS_A, type TopicTestRow } from './topicTestRowsA';
 import { TOPIC_TEST_ROWS_B } from './topicTestRowsB';
+import { TOPIC_TEST_ROWS_C } from './topicTestRowsC';
+import { TOPIC_TEST_ROWS_D } from './topicTestRowsD';
 
 const OUTCOME_LESSON: Record<Grade9OutcomeId, string> = {
   'BIY.9.1.1': 'lesson-milestones',
@@ -52,8 +54,11 @@ const toQuestion = (row: TopicTestRow, id: string): Grade9TestQuestion => {
 
 const BASE_QUESTIONS: Grade9TestQuestion[] = BASE_ROWS.map((row, idx) => toQuestion(row, `t-9-${idx + 1}`));
 
-const EXTRA_QUESTIONS: Grade9TestQuestion[] = [...TOPIC_TEST_ROWS_A, ...TOPIC_TEST_ROWS_B].map((row, idx) =>
-  toQuestion(row, `t-gen-${idx + 1}`),
-);
+const EXTRA_QUESTIONS: Grade9TestQuestion[] = [
+  ...TOPIC_TEST_ROWS_A,
+  ...TOPIC_TEST_ROWS_B,
+  ...TOPIC_TEST_ROWS_C,
+  ...TOPIC_TEST_ROWS_D,
+].map((row, idx) => toQuestion(row, `t-gen-${idx + 1}`));
 
 export const GRADE9_TEST_POOL: Grade9TestQuestion[] = [...BASE_QUESTIONS, ...EXTRA_QUESTIONS];
