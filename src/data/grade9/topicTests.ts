@@ -37,8 +37,38 @@ const BASE_ROWS: TopicTestRow[] = [
   ['BIY.9.2.6', 'easy', 'Bir türü kendi yaşadığı doğal ortamında korumaya ne denir?', ['Doğal ortamda koruma (in-situ)', 'Doğal ortam dışında koruma (ex-situ)', 'Klonlama', 'Gen bankası', 'Yapay seçilim'], 0, 'Türü kendi yaşam alanında korumak in-situ korumadır.'],
 ];
 
+// Deterministik karıştırma: doğru şık hep A olmasın. Aynı soru her açılışta aynı
+// sırayla gelir (id'ye bağlı tohum), böylece çözülen sorular tutarlı kalır.
+const hashSeed = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+
+const shuffleOptions = (
+  options: [string, string, string, string, string],
+  correctIndex: 0 | 1 | 2 | 3 | 4,
+  seedText: string,
+): { options: [string, string, string, string, string]; correctIndex: 0 | 1 | 2 | 3 | 4 } => {
+  let seed = hashSeed(seedText);
+  const order = [0, 1, 2, 3, 4];
+  for (let i = order.length - 1; i > 0; i -= 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    const tmp = order[i];
+    order[i] = order[j];
+    order[j] = tmp;
+  }
+  const shuffled = order.map((idx) => options[idx]) as [string, string, string, string, string];
+  return { options: shuffled, correctIndex: order.indexOf(correctIndex) as 0 | 1 | 2 | 3 | 4 };
+};
+
 const toQuestion = (row: TopicTestRow, id: string): Grade9TestQuestion => {
-  const [outcomeId, difficulty, question, options, correctIndex, explanation] = row;
+  const [outcomeId, difficulty, question, rawOptions, rawCorrectIndex, explanation] = row;
+  const { options, correctIndex } = shuffleOptions(rawOptions, rawCorrectIndex, `${id}|${question}`);
   return {
     id,
     outcomeId,

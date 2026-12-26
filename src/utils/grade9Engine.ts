@@ -148,7 +148,7 @@ export function evaluateGrade9Test(params: {
     };
     bucket.total += 1;
 
-    if (picked === undefined || picked < 0 || picked > 3) {
+    if (picked === undefined || picked < 0 || picked > q.options.length - 1) {
       blankCount += 1;
       bucket.blank += 1;
     } else if (picked === q.correctIndex) {
