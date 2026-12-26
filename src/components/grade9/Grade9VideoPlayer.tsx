@@ -256,23 +256,60 @@ export const Grade9VideoPlayer: React.FC<Grade9VideoPlayerProps> = ({
   }, [duration, onCompleted]);
 
   const toggleFullscreen = useCallback(() => {
-    const node = playerRef.current;
+    const node = playerRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
     if (!node) return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => undefined);
-    } else if (typeof node.requestFullscreen === 'function') {
-      void node.requestFullscreen().catch(() => undefined);
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const nativeFsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+
+    if (isFullscreen || nativeFsEl) {
+      if (nativeFsEl) {
+        if (typeof document.exitFullscreen === 'function') {
+          void document.exitFullscreen().catch(() => undefined);
+        } else if (typeof doc.webkitExitFullscreen === 'function') {
+          void Promise.resolve(doc.webkitExitFullscreen()).catch(() => undefined);
+        }
+      }
+      setIsFullscreen(false);
+      return;
     }
-  }, []);
+
+    if (typeof node.requestFullscreen === 'function') {
+      void node.requestFullscreen().catch(() => {
+        setIsFullscreen(true);
+      });
+    } else if (typeof node.webkitRequestFullscreen === 'function') {
+      try {
+        const res = node.webkitRequestFullscreen();
+        if (res && typeof (res as Promise<void>).catch === 'function') {
+          void (res as Promise<void>).catch(() => setIsFullscreen(true));
+        } else {
+          setIsFullscreen(true);
+        }
+      } catch {
+        setIsFullscreen(true);
+      }
+    } else {
+      // iOS Safari ve Fullscreen API desteklemeyen mobil tarayıcılar için CSS tam ekran
+      setIsFullscreen(true);
+    }
+  }, [isFullscreen]);
 
   useEffect(() => {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
     const handleChange = () => {
-      const active = document.fullscreenElement === playerRef.current;
+      const active = (document.fullscreenElement ?? doc.webkitFullscreenElement) === playerRef.current;
       setIsFullscreen(active);
       setFsHudVisible(true);
     };
     document.addEventListener('fullscreenchange', handleChange);
-    return () => document.removeEventListener('fullscreenchange', handleChange);
+    document.addEventListener('webkitfullscreenchange', handleChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleChange);
+      document.removeEventListener('webkitfullscreenchange', handleChange);
+    };
   }, []);
 
   const revealFsHud = useCallback(() => {
@@ -289,8 +326,11 @@ export const Grade9VideoPlayer: React.FC<Grade9VideoPlayerProps> = ({
       setFsHudVisible(true);
       return;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     revealFsHud();
     return () => {
+      document.body.style.overflow = prevOverflow;
       if (fsTimerRef.current) window.clearTimeout(fsTimerRef.current);
     };
   }, [isFullscreen, revealFsHud]);
@@ -299,7 +339,9 @@ export const Grade9VideoPlayer: React.FC<Grade9VideoPlayerProps> = ({
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (isFullscreen) revealFsHud();
       if (event.target instanceof HTMLInputElement) return;
-      if (event.code === 'Space') {
+      if (event.key === 'Escape' && isFullscreen) {
+        toggleFullscreen();
+      } else if (event.code === 'Space') {
         event.preventDefault();
         togglePlay();
       } else if (event.code === 'ArrowLeft') {
@@ -407,11 +449,11 @@ export const Grade9VideoPlayer: React.FC<Grade9VideoPlayerProps> = ({
             toggleFullscreen();
           }}
           aria-label={isFullscreen ? loc({ tr: 'Tam ekrandan çık', en: 'Exit fullscreen' }) : loc({ tr: 'Tam ekran', en: 'Fullscreen' })}
-          className={`touch-hit absolute right-3 top-3 z-30 rounded-lg bg-black/50 p-1.5 text-white/85 backdrop-blur transition-opacity duration-300 hover:bg-black/70 ${
-            showChrome ? 'opacity-100' : 'pointer-events-none opacity-0'
-          }`}
+          className={`touch-hit absolute right-3 z-40 rounded-lg bg-black/60 p-2 text-white/90 backdrop-blur transition-opacity duration-300 hover:bg-black/80 ${
+            isFullscreen ? 'top-12' : 'top-3'
+          } ${showChrome ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
-          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
         </button>
 
         {showSubtitles && syncedSubtitle && (
